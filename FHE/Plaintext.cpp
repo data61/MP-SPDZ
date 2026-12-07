@@ -240,6 +240,18 @@ void Plaintext<T,FD,S>::randomize(PRNG& G,condition cond)
 template<class T,class FD,class S>
 void Plaintext<T,FD,S>::randomize(PRNG& G, int n_bits, bool Diag, PT_Type t)
 {
+  if (Diag and T::characteristic_two)
+    {
+      assign_constant(G.get<T>(), t);
+      S r;
+      for (auto& x : b)
+        {
+          r.generateUniform(G, n_bits - 1, false);
+          x += r + r;
+        }
+      return;
+    }
+
   allocate(t);
   switch(t)
   {
@@ -250,7 +262,7 @@ void Plaintext<T,FD,S>::randomize(PRNG& G, int n_bits, bool Diag, PT_Type t)
           b[0].generateUniform(G, n_bits, false);
         }
       else
-        for (size_t i = 0; i < num_slots(); i++)
+        for (int i = 0; i < degree(); i++)
           b[i].generateUniform(G, n_bits, false);
       break;
     default:
