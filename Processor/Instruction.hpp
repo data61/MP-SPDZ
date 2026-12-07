@@ -613,6 +613,7 @@ int BaseInstruction::get_reg_type() const
     case INTOUTPUT:
     case ACCEPTCLIENTCONNECTION:
     case GENSECSHUFFLE:
+    case GENSECSHUFFLEB:
     case CMDLINEARG:
     case CALL_TAPE:
       return INT;
@@ -895,10 +896,14 @@ unsigned BaseInstruction::get_max_reg(int reg_type) const
       size = n;
       break;
   case APPLYSHUFFLE:
-  case APPLYSHUFFLEB:
       skip = 6;
       offset = 1;
       size_offset = -1;
+      break;
+  case APPLYSHUFFLEB:
+      skip = 1;
+      offset = 3;
+      size = DIV_CEIL(start[0] / ((start.size() - 3) / 2), 64);
       break;
   case CONCATSB:
   {
