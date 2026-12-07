@@ -9,7 +9,13 @@
 #include "Rep3Shuffler.h"
 
 template<class T>
-Rep3Shuffler<T>::Rep3Shuffler(SubProcessor<T> &proc) : proc(proc) {
+Rep3Shuffler<T>::Rep3Shuffler(SubProcessor<T> &proc) : protocol(proc.protocol) {
+}
+
+template<class T>
+Rep3Shuffler<T>::Rep3Shuffler(typename T::Protocol& protocol) :
+        protocol(protocol)
+{
 }
 
 template<class T>
@@ -17,7 +23,7 @@ void Rep3Shuffler<T>::generate(int n_shuffle, shuffle_type& shuffle)
 {
     for (int i = 0; i < 2; i++) {
         auto &perm = shuffle[i];
-        auto& G = proc.protocol.shared_prngs[i];
+        auto& G = protocol.shared_prngs[i];
         G.random_permutation(n_shuffle, perm);
     }
 }
@@ -30,7 +36,7 @@ void Rep3Shuffler<T>::apply_multiple(StackedVector<T> &a,
 
     const auto n_shuffles = shuffles.size();
 
-    assert(proc.P.num_players() == 3);
+    assert(protocol.P.num_players() == 3);
     assert(not T::malicious);
     assert(not T::dishonest_majority);
 
@@ -68,12 +74,12 @@ void Rep3Shuffler<T>::apply_multiple(StackedVector<T> &a,
         ShuffleJob job(this, a, shuffles);
         long start = queues->distribute_with_sync(job, global_shuffle_size);
         if (start != global_shuffle_size)
-            shuffle_job(a, shuffles, start, global_shuffle_size, proc.P,
+            shuffle_job(a, shuffles, start, global_shuffle_size, protocol.P,
                     queues);
         queues->wrap_up(job);
     }
     else
-        shuffle_job(a, shuffles, -1, -1, proc.P, 0);
+        shuffle_job(a, shuffles, -1, -1, protocol.P, 0);
 }
 
 template<class T>

@@ -1,0 +1,116 @@
+def check(cond, msg):
+    @if_(cond)
+    def _():
+        print_ln('FAILED: %s', msg)
+        crash()
+
+def reveal(vec, n):
+    res = regint.Array(n)
+    for i, x in enumerate(vec.elements()):
+        res[i] = x.reveal().to_regint()
+    return res
+
+# distinct values with the top bit set if width > 1
+def values(n, width):
+    if width == 1:
+        return regint.inc(n, 0, 1, 1, 2)
+    elif width == 64:
+        return regint.inc(n, -2 ** 63)
+    else:
+        return regint.inc(n, 2 ** (width - 1))
+
+def test(width, n, label):
+    sbv = sbitvec.get_type(width)
+    x = sbv(values(n, width))
+    if width == 1:
+        x2 = ~x
+    else:
+        x2 = sbv(values(n, width) + 1)
+    X = reveal(x, n)
+    X2 = reveal(x2, n)
+
+    handle = sbv.get_secure_shuffle(n)
+    y = x.secure_permute(handle)
+    Y = reveal(y, n)
+    Y2 = reveal(x2.secure_permute(handle), n)
+    Z = reveal(y.secure_permute(handle, reverse=True), n)
+    sbv.delete_shuffle(handle)
+
+    @for_range(n)
+    def _(j):
+        check(Z[j] != X[j], label + ': reverse not inverse')
+
+    if width == 1:
+        ones = MemValue(regint(0))
+        @for_range(n)
+        def _(j):
+            ones.iadd((Y[j] != 0) - (X[j] != 0))
+            check(Y2[j] == Y[j], label + ': inconsistent handle')
+        check(ones != 0, label + ': number of ones changed')
+        return
+
+    # Y[j] = X[p[j]] for a permutation p, and the same p for Y2
+    seen = regint.Array(n)
+    seen.assign_all(0)
+    @for_range(n)
+    def _(j):
+        @for_range(n)
+        def _(i):
+            @if_(X[i] == Y[j])
+            def _():
+                seen[i] += 1
+                check(Y2[j] != X2[i], label + ': inconsistent handle')
+    @for_range(n)
+    def _(i):
+        check(seen[i] != 1, label + ': not a permutation')
+
+    if n >= 10:
+        # fails with probability 1/n!
+        moved = MemValue(regint(0))
+        @for_range(n)
+        def _(j):
+            moved.iadd(Y[j] != X[j])
+        check(moved == 0, label + ': identity')
+
+# deleting one handle leaves another usable; this comes first, so that the
+# remaining one is the first handle
+sbv = sbitvec.get_type(16)
+h1 = sbv.get_secure_shuffle(30)
+h2 = sbv.get_secure_shuffle(30)
+sbv.delete_shuffle(h2)
+x = sbv(values(30, 16))
+X = reveal(x, 30)
+Y = reveal(x.secure_permute(h1), 30)
+check(sum(Y) != sum(X), 'handle after deleting another: not a permutation')
+
+for width, n in (1, 10), (8, 1), (8, 2), (8, 64), (8, 100), (16, 65), \
+        (32, 200), (64, 10), (64, 129):
+    test(width, n, 'width %d, %d elements' % (width, n))
+
+# several handles at once, generated with the full flag
+handles = sbv.get_secure_shuffle(30, full=True, size=2)
+for k in range(2):
+    Y = reveal(x.secure_permute(handles[k]), 30)
+    check(sum(Y) != sum(X), 'handle %d of 2: not a permutation' % k)
+
+# shuffles in threads (registers only, since the threads share memory),
+# then in the main thread while the worker threads are idle
+@multithread(2, 2)
+def _(base, size):
+    sbv = sbitvec.get_type(8)
+    x = sbv(regint.inc(50, 1))
+    h = sbv.get_secure_shuffle(50)
+    y = x.secure_permute(h)
+    Y = [e.reveal().to_regint() for e in y.elements()]
+    Z = [e.reveal().to_regint() for e in
+         y.secure_permute(h, reverse=True).elements()]
+    sbv.delete_shuffle(h)
+    check(sum(Y) != sum(range(1, 51)), 'in a thread: not a permutation')
+    check(sum(v * v for v in Y) != sum(i * i for i in range(1, 51)),
+          'in a thread: not a permutation')
+    for j in range(50):
+        check(Z[j] != j + 1, 'in a thread: reverse not inverse')
+
+test(8, 50, 'after threads')
+
+print_ln('binary shuffle tests passed')

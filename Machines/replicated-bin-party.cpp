@@ -14,6 +14,7 @@
 #include "GC/Thread.hpp"
 #include "GC/ThreadMaster.hpp"
 #include "GC/RepPrep.hpp"
+#include "GC/Rep3BinaryShuffler.hpp"
 
 #include "Processor/Instruction.hpp"
 #include "Protocols/MaliciousRepMC.hpp"

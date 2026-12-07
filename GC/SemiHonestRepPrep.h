@@ -8,6 +8,7 @@
 
 #include "RepPrep.h"
 #include "ShareSecret.h"
+#include "Rep3BinaryShuffler.h"
 
 namespace GC
 {
