@@ -441,6 +441,7 @@ class Merger:
 
     def dependency_graph(self, merge_classes):
         """ Create the program dependency graph. """
+        import Compiler.GC.instructions as gc
         block = self.block
         options = self.options
         open_nodes = set()
@@ -735,7 +736,9 @@ class Merger:
             elif isinstance(instr, applyshuffle):
                 for handle in instr.handles():
                     shuffles[handle].add(n)
-            elif isinstance(instr, delshuffle):
+            elif isinstance(instr, gc.applyshuffleb):
+                shuffles[instr.args[1]].add(n)
+            elif isinstance(instr, (delshuffle, gc.delshuffleb)):
                 for i_inst in shuffles[instr.args[0]]:
                     add_edge(i_inst, n)
 
