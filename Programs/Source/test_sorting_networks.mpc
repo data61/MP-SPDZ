@@ -1,0 +1,64 @@
+from Compiler import library
+
+def check(cond, msg):
+    @if_(cond == 0)
+    def _():
+        print_ln('FAIL: %s', msg)
+        crash()
+
+for n in (3, 5, 8, 12, 16, 20, 24, 32):
+    vals = [(i * 7 + 3) % n - n // 2 for i in range(n)]
+    exp = sorted(vals)
+    arr = sint.Array(n)
+    for i, v in enumerate(vals):
+        arr[i] = sint(v)
+    library.loopy_odd_even_merge_sort(arr)
+    rev = arr.reveal()
+    for i, e in enumerate(exp):
+        check(rev[i] == e, 'sort mismatch')
+
+# Test list sort (formerly bubble sort) and odd_even_merge_sort
+lst = [sint((i * 5 + 1) % 12) for i in range(12)]
+library.sort(lst)
+exp12 = sorted((i * 5 + 1) % 12 for i in range(12))
+for i, e in enumerate(exp12):
+    check(lst[i].reveal() == e, 'list sort mismatch')
+
+# Test MultiArray sort with key_indices
+mat = sint.Matrix(12, 2)
+for i in range(12):
+    mat[i][0] = sint(11 - i)
+    mat[i][1] = sint(i)
+mat.sort(batcher=True, key_indices=(0,))
+for i in range(12):
+    check(mat[i][0].reveal() == i, 'matrix key mismatch')
+    check(mat[i][1].reveal() == 11 - i, 'matrix payload mismatch')
+
+# Test odd and even medians
+for n in (9, 15, 16, 31, 32):
+    vals = [(i * 11 + 5) % (n + 3) for i in range(n)]
+    exp = sorted(vals)
+    arr = sint.Array(n)
+    for i, v in enumerate(vals):
+        arr[i] = sint(v)
+    if n % 2 == 1:
+        m = library.median(arr)
+        check(m.reveal() == exp[n // 2], 'odd median mismatch')
+    else:
+        m0, m1 = library.median(arr, ordered=True)
+        check(m0.reveal() == exp[n // 2 - 1], 'even median lo mismatch')
+        check(m1.reveal() == exp[n // 2], 'even median hi mismatch')
+
+# Test topk (unsorted and sorted)
+for n, k in ((12, 4), (16, 2), (16, 4), (32, 4), (32, 8)):
+    vals = [(i * 13 + 7) % (n + 5) for i in range(n)]
+    exp_top = sorted(vals)[n - k:]
+    arr = sint.Array(n)
+    for i, v in enumerate(vals):
+        arr[i] = sint(v)
+    res_unsorted = library.topk(arr, k)
+    check(sum(x.reveal() for x in res_unsorted) == sum(exp_top), 'topk sum mismatch')
+    if (n, k) in ((16, 2), (16, 4), (32, 4)):
+        res_sorted = library.topk(arr, k, sorted_output=True)
+        for i, e in enumerate(exp_top):
+            check(res_sorted[i].reveal() == e, 'sorted topk mismatch')

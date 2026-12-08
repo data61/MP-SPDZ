@@ -778,15 +778,18 @@ def cond_swap(x, y, key_indices=None):
     return b.cond_swap(y, x)
 
 def sort(a):
-    print("WARNING: you're using bubble sort")
+    from .sorting_networks import apply_sort_network
+    if not apply_sort_network(a):
+        loopy_odd_even_merge_sort(a)
+    return a
 
-    res = a
-    
-    for i in range(len(a)):
-        for j in reversed(list(range(i))):
-            res[j], res[j+1] = cond_swap(res[j], res[j+1])
+def median(a, ordered=False):
+    from .sorting_networks import median as _median
+    return _median(a, ordered=ordered)
 
-    return res
+def topk(a, k, sorted_output=False):
+    from .sorting_networks import topk as _topk
+    return _topk(a, k, sorted_output=sorted_output)
 
 def odd_even_merge(a):
     if len(a) == 2:
@@ -802,6 +805,9 @@ def odd_even_merge(a):
         a[-1] = odd[-1]
 
 def odd_even_merge_sort(a):
+    from .sorting_networks import apply_sort_network
+    if apply_sort_network(a):
+        return
     if len(a) == 1:
         return
     elif len(a) % 2 == 0:
@@ -833,6 +839,10 @@ def loopy_chunkier_odd_even_merge_sort(a, n=None, max_chunk_size=512, n_threads=
 def loopy_odd_even_merge_sort(a, sorted_length=1, n_parallel=32,
                               n_threads=None, key_indices=None):
     get_program().reading('sorting', 'KSS13', 'Section 6.1')
+    if sorted_length == 1 and n_threads is None:
+        from .sorting_networks import apply_sort_network
+        if apply_sort_network(a, key_indices=key_indices):
+            return
     a_in = a
     if isinstance(a_in, list):
         a = Array.create_from(a)
