@@ -6,6 +6,30 @@ This section explains select security fixes and credits people who
 have reported them.
 
 
+Insufficient randomization of Sigma protocol preimages with GF(2^n)
+-------------------------------------------------------------------
+
+`Mahyar Karimi <https://mahykari.github.io>`_ discovered an issue in
+the zero-knowledge proof of :math:`\mathsf{GF}(2^n)` cleartexts,
+which was due to the different homomorphisms between lists of elements
+and polynomials such that the multiplication of the polynomials
+corresponds to element-wise multiplication. When using a prime modulus
+domain, the lists are as long as the polynomials, and a constant list
+(i.e., all elements having the same value) corresponds to a constant
+polynomial (i.e., all but the lowest coefficients are zero). In this
+context, is easy to generate a polynomial with increased randomness
+(as required by for the Sigma protocol) in both cases by either
+generating a polynomial with large enough coefficients overall, or one
+with a large enough lowest coefficient. In the context of
+:math:`\mathsf{GF}(2^n)`, one has to take care of the polynomial
+degree being different, and of the fact the constant case requires
+higher randomness in all polynomial coefficients while taking care of
+the constant-element property. `This commit
+<https://github.com/data61/MP-SPDZ/commit/6ea5432be9feb3c0197305c84ae9f25f843e9884>`_
+makes the necessary changes, and the changes relate to the first step
+in Figure 9 of `Damgård et al. <https://eprint.iacr.org/2011/535>`_
+
+
 Insufficient check in SPDZ-wise replicated sharing over rings
 -------------------------------------------------------------
 
