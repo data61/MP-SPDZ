@@ -74,8 +74,8 @@ for n in (13, 16):
     assert len(res1) == 1
     check_eq(res1[0], max(vals), 'topk k=1 mismatch')
 
-# Test topk (table networks including N=64, plus fallback (10, 3))
-for n, k in ((10, 3), (12, 4), (16, 2), (16, 4), (32, 4), (32, 8), (64, 2), (64, 8), (64, 16)):
+# Test topk (table grid {16, 32, 64} x {2, 4, 8}, plus fallback (10, 3))
+for n, k in ((10, 3), (16, 2), (16, 4), (16, 8), (32, 2), (32, 4), (32, 8), (64, 2), (64, 4), (64, 8)):
     vals = [(i * 13 + 7) % (n + 5) for i in range(n)]
     exp_top = sorted(vals)[n - k:]
     arr = sint.Array(n)
@@ -88,7 +88,6 @@ for n, k in ((10, 3), (12, 4), (16, 2), (16, 4), (32, 4), (32, 8), (64, 2), (64,
     check(sum(rev) == sum(exp_top), 'topk sum mismatch')
     check(sum(r * r for r in rev) == sum(e * e for e in exp_top), 'topk sq sum mismatch')
     check_eq(arr[0], vals[0], 'topk mutated input')
-    if (n, k) in ((10, 3), (16, 2), (16, 4), (32, 4), (64, 2), (64, 8)):
-        res_sorted = sorting_networks.topk(arr, k, sorted_output=True)
-        for i, e in enumerate(exp_top):
-            check_eq(res_sorted[i], e, 'sorted topk mismatch')
+    res_sorted = sorting_networks.topk(arr, k, sorted_output=True)
+    for i, e in enumerate(exp_top):
+        check_eq(res_sorted[i], e, 'sorted topk mismatch')
