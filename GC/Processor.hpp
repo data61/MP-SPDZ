@@ -668,6 +668,7 @@ template<class T>
 void GC::Processor<T>::delete_shuffle(int handle)
 {
     memories.shuffle_store.del(handle);
+    shuffle_store.erase(handle);
 }
 
 template<class T>

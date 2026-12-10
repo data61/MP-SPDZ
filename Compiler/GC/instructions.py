@@ -15,6 +15,7 @@ import Compiler.util as util
 import collections
 import itertools
 import math
+import re
 
 class SecretBitsAF(base.RegisterArgFormat):
     reg_type = 'sb'
@@ -798,18 +799,25 @@ class applyshuffleb(base.Instruction):
     """ Apply secure random binary shuffle.
 
     :param: vector size (int)
-    :param: destination (sbit)
-    :param: source (sbit)
-    :param: number of bits to be treated as one (int)
     :param: handle (regint)
     :param: reverse (0/1)
+    :param: destination (sbit)
+    :param: source (sbit)
+    :param: (repeat from destination)...
 
     """
     code = opcodes['APPLYSHUFFLEB']
     arg_format = tools.chain(['int','ci','int'], tools.cycle(['sbw','sb']))
 
     def __init__(self, *args, **kwargs):
-        base.program.reading('secure shuffling', 'PRRS25')
+        prog = base.program
+        if re.match('replicated|ring|rep-field', prog.options.execute or ''):
+            ref = 'AHIK+22', 'Protocol 3.2'
+        elif prog.options.execute:
+            ref = 'PRRS25', None
+        else:
+            ref = ('AHIK+22', 'PRRS25'), None
+        prog.reading('secure shuffling', *ref)
         super(applyshuffleb, self).__init__(*args, **kwargs)
 
     def add_usage(self, req_node):

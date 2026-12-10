@@ -76,7 +76,7 @@
     X(CONDPRINTSTRB, if(C0.get()) PROC.print_str(IMM)) \
     X(GENSECSHUFFLEB, PROC.generate_secure_shuffle(INST, Ci)) \
     X(APPLYSHUFFLEB, PROC.apply_shuffle(Ci[EXTRA[1]].get(), INST)) \
-    X(DELSHUFFLEB, PROC.delete_shuffle(I0.get())) \
+    X(DELSHUFFLEB, PROC.delete_shuffle(Ci[R0].get())) \
     X(CONCATSB, PROC.concats(INST)) \
     X(PICKSB, PROC.picks(INST)) \
     X(ZIPSB, PROC.zips(INST)) \

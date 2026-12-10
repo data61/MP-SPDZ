@@ -18,4 +18,5 @@
 #include "Math/Z2k.hpp"
 #include "GC/ShareSecret.hpp"
 #include "GC/RepPrep.hpp"
+#include "GC/Rep3BinaryShuffler.hpp"
 #include "GC/ThreadMaster.hpp"

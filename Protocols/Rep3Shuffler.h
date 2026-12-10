@@ -16,7 +16,7 @@ public:
     typedef ShuffleStore<shuffle_type> store_type;
 
 private:
-    SubProcessor<T>& proc;
+    typename T::Protocol& protocol;
 
     CheckVector<CheckVector<T>> to_shuffle;
     CheckVector<typename T::clear> to_share;
@@ -25,6 +25,7 @@ public:
     map<long, long> stats;
 
     Rep3Shuffler(SubProcessor<T>& proc);
+    Rep3Shuffler(typename T::Protocol& protocol);
 
     void generate(int n_shuffle, shuffle_type& shuffle);
 

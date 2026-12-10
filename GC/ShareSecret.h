@@ -248,6 +248,7 @@ public:
 };
 
 class SemiHonestRepPrep;
+template<class T> class Rep3BinaryShuffler;
 
 class SmallRepSecret : public FixedVec<BitVec_<unsigned char>, 2>
 {
@@ -292,6 +293,7 @@ public:
     typedef MC MAC_Check;
     typedef SemiHonestRepPrep LivePrep;
     typedef ReplicatedInput<SemiHonestRepSecret> Input;
+    typedef Rep3BinaryShuffler<SemiHonestRepSecret> Shuffler;
 
     typedef SemiHonestRepSecret part_type;
     typedef SmallRepSecret small_type;
