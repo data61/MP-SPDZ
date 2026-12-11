@@ -5,6 +5,15 @@ Security Fixes
 This section explains select security fixes and credits people who
 have reported them.
 
+Insufficient check of malicious CCD inputs
+------------------------------------------
+
+`Mahyar Karimi <https://mahykari.github.io>`_ discovered that the
+malicious binary protocol with Shamir secret sharing via
+:math:`\mathsf{GF}(2^{40})` would accept inputs that are not bits, but
+any element of the domain. The solution to is to reveal
+:math:`x\cdot(1-x)` and check whether it is zero.
+
 
 Insufficient randomization of Sigma protocol preimages with GF(2^n)
 -------------------------------------------------------------------

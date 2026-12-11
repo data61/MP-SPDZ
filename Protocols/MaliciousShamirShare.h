@@ -9,6 +9,7 @@
 #include "ShamirShare.h"
 #include "Protocols/Beaver.h"
 #include "Protocols/MaliciousShamirMC.h"
+#include "GC/MaliciousCcdInput.h"
 
 template<class T> class MaliciousRepPrepWithBits;
 template<class T> class MaliciousRepPrep;

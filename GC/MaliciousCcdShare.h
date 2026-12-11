@@ -15,6 +15,7 @@ namespace GC
 {
 
 template<class T> class MaliciousCcdSecret;
+template<class T> class MaliciousCcdInput;
 
 template<class T>
 class MaliciousCcdShare: public MaliciousShamirShare<T>, public ShareSecret<
@@ -28,7 +29,7 @@ public:
     typedef Bit clear;
 
     typedef MaliciousRepPrep<This> LivePrep;
-    typedef ShamirInput<This> Input;
+    typedef MaliciousCcdInput<This> Input;
     typedef Beaver<This> Protocol;
 
     typedef MaliciousShamirMC<This> MAC_Check;
