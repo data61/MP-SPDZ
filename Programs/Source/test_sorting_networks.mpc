@@ -1,0 +1,93 @@
+from Compiler import sorting_networks
+
+def check(cond, msg):
+    @if_(cond == 0)
+    def _():
+        print_ln('FAIL: %s', msg)
+        crash()
+
+def check_eq(secret_val, exp, msg):
+    check((secret_val - exp).reveal() == 0, msg)
+
+# Test full sorting networks (including N=64)
+for n in (3, 5, 8, 12, 16, 20, 24, 32, 64):
+    vals = [(i * 7 + 3) % n - n // 2 for i in range(n)]
+    exp = sorted(vals)
+    arr = sint.Array(n)
+    for i, v in enumerate(vals):
+        arr[i] = sint(v)
+    assert sorting_networks.apply_sort_network(arr)
+    for i, e in enumerate(exp):
+        check_eq(arr[i], e, 'sort mismatch')
+
+# Unsupported length returns False without mutating
+arr17 = sint.Array(17)
+for i in range(17):
+    arr17[i] = sint(17 - i)
+assert not sorting_networks.apply_sort_network(arr17)
+check_eq(arr17[0], 17, 'unsupported sort mutated input')
+
+# Test Python list sort
+lst = [sint((i * 5 + 1) % 12) for i in range(12)]
+assert sorting_networks.apply_sort_network(lst)
+exp12 = sorted((i * 5 + 1) % 12 for i in range(12))
+for i, e in enumerate(exp12):
+    check_eq(lst[i], e, 'list sort mismatch')
+
+# Test MultiArray sort with key_indices
+mat = sint.Matrix(12, 2)
+for i in range(12):
+    mat[i][0] = sint(11 - i)
+    mat[i][1] = sint(i)
+assert sorting_networks.apply_sort_network(mat, key_indices=(0,))
+for i in range(12):
+    check_eq(mat[i][0], i, 'matrix key mismatch')
+    check_eq(mat[i][1], 11 - i, 'matrix payload mismatch')
+
+# Test odd and even medians (table networks including 2..16, 20, 24, 64, plus fallback N=18)
+for n in (2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 18, 20, 24, 32, 64):
+    vals = [(i * 11 + 5) % (n + 3) for i in range(n)]
+    exp = sorted(vals)
+    arr = sint.Array(n)
+    for i, v in enumerate(vals):
+        arr[i] = sint(v)
+    if n % 2 == 1:
+        m = sorting_networks.median(arr)
+        check_eq(m, exp[n // 2], 'odd median mismatch')
+    else:
+        u0, u1 = sorting_networks.median(arr, ordered=False)
+        r0, r1 = u0.reveal(), u1.reveal()
+        e0, e1 = exp[n // 2 - 1], exp[n // 2]
+        check((r0 + r1 == e0 + e1) * (r0 * r1 == e0 * e1), 'unordered even median mismatch')
+        m0, m1 = sorting_networks.median(arr, ordered=True)
+        check_eq(m0, e0, 'even median lo mismatch')
+        check_eq(m1, e1, 'even median hi mismatch')
+    check_eq(arr[0], vals[0], 'median mutated input')
+
+# Test topk k=1 reduction tree (odd and even lengths)
+for n in (13, 16):
+    vals = [(i * 17 + 4) % (n + 7) - 3 for i in range(n)]
+    arr = sint.Array(n)
+    for i, v in enumerate(vals):
+        arr[i] = sint(v)
+    res1 = sorting_networks.topk(arr, 1)
+    assert len(res1) == 1
+    check_eq(res1[0], max(vals), 'topk k=1 mismatch')
+
+# Test topk (table grid {16, 32, 64} x {2, 4, 8}, plus fallback (10, 3))
+for n, k in ((10, 3), (16, 2), (16, 4), (16, 8), (32, 2), (32, 4), (32, 8), (64, 2), (64, 4), (64, 8)):
+    vals = [(i * 13 + 7) % (n + 5) for i in range(n)]
+    exp_top = sorted(vals)[n - k:]
+    arr = sint.Array(n)
+    for i, v in enumerate(vals):
+        arr[i] = sint(v)
+    res_unsorted = sorting_networks.topk(arr, k)
+    rev = [x.reveal() for x in res_unsorted]
+    for r in rev:
+        check(r >= exp_top[0], 'topk lower bound mismatch')
+    check(sum(rev) == sum(exp_top), 'topk sum mismatch')
+    check(sum(r * r for r in rev) == sum(e * e for e in exp_top), 'topk sq sum mismatch')
+    check_eq(arr[0], vals[0], 'topk mutated input')
+    res_sorted = sorting_networks.topk(arr, k, sorted_output=True)
+    for i, e in enumerate(exp_top):
+        check_eq(res_sorted[i], e, 'sorted topk mismatch')
