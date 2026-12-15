@@ -161,6 +161,14 @@ Compiler.sorting module
    :no-undoc-members:
 
 
+Compiler.sorting_networks module
+--------------------------------
+
+.. automodule:: Compiler.sorting_networks
+   :members:
+   :no-undoc-members:
+
+
 Compiler.sparse module
 -----------------------
 
