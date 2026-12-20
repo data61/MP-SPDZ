@@ -1475,20 +1475,24 @@ class TreeORAM(AbstractORAM):
         def _(i):
             leaf = empty_leaves[i]
             # split into 2 if bucket size can't fit into one field elem
-            if self.bucket_size + Program.prog.security > 128:
+            ring = Program.prog.options.ring
+            if self.bucket_size + Program.prog.security > 128 or \
+               (ring and self.bucket_size >= int(ring)):
                 parity = (empty_positions[i]+1) % 2
-                half = (empty_positions[i]+1 - parity) // 2
+                half = (empty_positions[i]+1 - parity) >> 1
                 half_max = self.bucket_size // 2
                 
                 bits = floatingpoint.B2U(half, half_max)[0]
-                bits2 = floatingpoint.B2U(half+parity, half_max)[0]
+                bits2 = floatingpoint.B2U(half+parity,
+                                          self.bucket_size - half_max)[0]
                 # (doesn't work)
                 #bits2 = [0] * half_max
                 ## second half with parity bit 
                 #for j in range(half_max-1, 0, -1):
                 #    bits2[j] = bits[j] + (bits[j-1] - bits[j]) * parity
                 #bits2[0] = (1 - bits[0]) * parity
-                bucket_bits = [b for sl in zip(bits2,bits) for b in sl]
+                bucket_bits = [b for sl in zip(bits2,bits) for b in sl] + \
+                    bits2[half_max:]
             else:
                 bucket_bits = floatingpoint.B2U(empty_positions[i]+1,
                                                 self.bucket_size)[0]
