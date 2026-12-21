@@ -123,9 +123,8 @@ void SecureShuffle<T>::apply_multiple(StackedVector<T> &a,
     const auto n_passes = proc.protocol.get_relevant_players().size();
 
     // Initialize the shuffles.
-    vector is_exact(shuffles.size(), false);
     vector<vector<T>> to_shuffle;
-    int max_depth = prep_multiple(a, shuffles, to_shuffle, is_exact);
+    int max_depth = prep_multiple(a, shuffles, to_shuffle);
 
     // Apply the shuffles.
     for (size_t pass = 0; pass < n_passes; pass++)
@@ -137,7 +136,7 @@ void SecureShuffle<T>::apply_multiple(StackedVector<T> &a,
     }
 
     // Write the shuffled results into memory.
-    finalize_multiple(a, shuffles, to_shuffle, is_exact);
+    finalize_multiple(a, shuffles, to_shuffle);
 }
 
 
@@ -159,13 +158,12 @@ void SecureShuffle<T>::inverse_permutation(StackedVector<T> &stack, size_t n, si
         throw runtime_error("inverse permutation only implemented for semi-honest protocols");
 
     vector<vector<T>> to_shuffle;
-    vector<bool> is_exact(1, false);
 
     // We are dealing directly with permutations, so the unit_size will always be 1.
     shuffle_type shuffle;
     vector<ShuffleTuple<shuffle_type>> shuffles({{n, output_base, input_base, 1, shuffle, true}});
 
-    prep_multiple(stack, shuffles, to_shuffle, is_exact);
+    prep_multiple(stack, shuffles, to_shuffle);
 
     size_t shuffle_size = to_shuffle.at(0).size() / shuffles.at(0).unit_size;
     // Alice generates stack local permutation and shares the waksman configuration bits secretly to Bob.
@@ -184,7 +182,7 @@ void SecureShuffle<T>::inverse_permutation(StackedVector<T> &stack, size_t n, si
         parallel_waksman_round(0, depth, false, to_shuffle, shuffles);
 
     // Store perm_bob at stack[output_base]
-    finalize_multiple(stack, shuffles, to_shuffle, is_exact);
+    finalize_multiple(stack, shuffles, to_shuffle);
 
     // Reveal permutation perm_bob = perm_a * perm_alice
     // Since this permutation is masked by perm_a, Bob learns nothing about perm
@@ -224,7 +222,7 @@ void SecureShuffle<T>::inverse_permutation(StackedVector<T> &stack, size_t n, si
     // The two parties now jointly compute perm_a * perm_bob_inv to obtain perm_inv
     to_shuffle.clear();
     shuffles.at(0).source = shuffles.at(0).dest;
-    prep_multiple(stack, shuffles, to_shuffle, is_exact);
+    prep_multiple(stack, shuffles, to_shuffle);
 
     config = configure(bob, &perm_bob_inv, n);
     shuffle = { config, config };
@@ -235,13 +233,12 @@ void SecureShuffle<T>::inverse_permutation(StackedVector<T> &stack, size_t n, si
         parallel_waksman_round(0, i, false, to_shuffle, shuffles);
 
     // Store perm_bob at stack[output_base]
-    finalize_multiple(stack, shuffles, to_shuffle, is_exact);
+    finalize_multiple(stack, shuffles, to_shuffle);
 }
 
 template<class T>
 int SecureShuffle<T>::prep_multiple(StackedVector<T> &a,
-        vector<ShuffleTuple<shuffle_type>> &shuffles, vector<vector<T>> &to_shuffle,
-        vector<bool> &is_exact)
+        vector<ShuffleTuple<shuffle_type>> &shuffles, vector<vector<T>> &to_shuffle)
 {
     int max_depth = 0;
     const size_t n_shuffles = shuffles.size();
@@ -257,34 +254,15 @@ int SecureShuffle<T>::prep_multiple(StackedVector<T> &a,
         const size_t n_shuffle = n / unit_size;
         const int shuffle_depth = ceil(log2(n_shuffle));
         const size_t n_shuffle_pow2 = 1u << shuffle_depth;
-        const bool exact = (n_shuffle_pow2 == n_shuffle) or not T::malicious;
 
-        vector<T> tmp;
-        if (exact)
-        {
-            tmp.resize(n_shuffle_pow2 * unit_size);
-            for (size_t i = 0; i < n; i++)
-                tmp[i] = a[input_base + i];
-        }
-        else
-        {
-            // Pad n_shuffle to n_shuffle_pow2. To reduce this back to n_shuffle after-the-fact, a flag bit is
-            // added to every real entry.
-            const size_t shuffle_unit_size = unit_size + 1;
-            tmp.resize(shuffle_unit_size * n_shuffle_pow2);
-            for (size_t i = 0; i < n_shuffle; i++)
-            {
-                for (size_t j = 0; j < unit_size; j++)
-                    tmp[i * shuffle_unit_size + j] = a[input_base + i * unit_size + j];
-                tmp[(i + 1) * shuffle_unit_size - 1] = T::constant(1, proc.P.my_num(), proc.MC.get_alphai());
-            }
-            for (size_t i = n_shuffle * shuffle_unit_size; i < tmp.size(); i++)
-                tmp[i] = T::constant(0, proc.P.my_num(), proc.MC.get_alphai());
-            shuffle.unit_size = shuffle_unit_size;
-        }
+        // Pad n_shuffle to n_shuffle_pow2. Every pass keeps the padding at
+        // the end (see check_padding), so the real entries stay at the
+        // beginning in either direction.
+        vector<T> tmp(n_shuffle_pow2 * unit_size);
+        for (size_t i = 0; i < n; i++)
+            tmp[i] = a[input_base + i];
 
         to_shuffle.push_back(tmp);
-        is_exact[currentShuffle] = exact;
 
         if (shuffle_depth > max_depth)
             max_depth = shuffle_depth;
@@ -295,52 +273,18 @@ int SecureShuffle<T>::prep_multiple(StackedVector<T> &a,
 
 template<class T>
 void SecureShuffle<T>::finalize_multiple(StackedVector<T> &a,
-        vector<ShuffleTuple<shuffle_type>> &shuffles, vector<vector<T>> &to_shuffle,
-        vector<bool> &isExact)
+        vector<ShuffleTuple<shuffle_type>> &shuffles, vector<vector<T>> &to_shuffle)
 {
     const size_t n_shuffles = shuffles.size();
     for (size_t currentShuffle = 0; currentShuffle < n_shuffles; currentShuffle++) {
         auto& shuffle = shuffles[currentShuffle];
         const size_t n = shuffle.size;
-        const size_t shuffled_unit_size = shuffle.unit_size;
         const size_t output_base = shuffle.dest;
 
+        // The padding is at the end, so the real entries are the first n.
         const vector<T>& shuffledData = to_shuffle[currentShuffle];
-
-        if (isExact[currentShuffle])
-            for (size_t i = 0; i < n; i++)
-                a[output_base + i] = shuffledData[i];
-        else
-        {
-            const size_t original_unit_size = shuffled_unit_size - 1;
-            const size_t n_shuffle = n / original_unit_size;
-            const size_t n_shuffle_pow2 = shuffledData.size() / shuffled_unit_size;
-
-            // Reveal the "real element" flags.
-            auto& MC = proc.MC;
-            MC.init_open(proc.P);
-            for (size_t i = 0; i < n_shuffle_pow2; i++) {
-                MC.prepare_open(shuffledData.at((i + 1) * shuffled_unit_size - 1));
-            }
-            MC.exchange(proc.P);
-
-            // Filter out the real elements.
-            size_t i_shuffle = 0;
-            for (size_t i = 0; i < n_shuffle_pow2; i++)
-            {
-                auto bit = MC.finalize_open();
-                if (bit == 1)
-                {
-                    // only output real elements
-                    for (size_t j = 0; j < original_unit_size; j++)
-                        a.at(output_base + i_shuffle * original_unit_size + j) =
-                                shuffledData.at(i * shuffled_unit_size + j);
-                    i_shuffle++;
-                }
-            }
-            if (i_shuffle != n_shuffle)
-                throw runtime_error("incorrect shuffle");
-        }
+        for (size_t i = 0; i < n; i++)
+            a[output_base + i] = shuffledData[i];
     }
 }
 
@@ -370,6 +314,63 @@ void SecureShuffle<T>::generate(int n_shuffle, shuffle_type& shuffle)
         auto config = configure(i, &perm, n_shuffle);
         shuffle.push_back(config);
     }
+
+    check_padding(n_shuffle, shuffle);
+}
+
+template<class T>
+void SecureShuffle<T>::check_padding(int n_shuffle, shuffle_type& shuffle)
+{
+    CODE_LOCATION
+
+    // Honest parties only permute the first n_shuffle entries and leave the
+    // padding in place. A malicious party could instead move real entries
+    // into the padding range. There, they would stay in place during honest
+    // passes, so that a later pass could move them to a position of its
+    // choice. Therefore, check that every pass maps the padding range to itself.
+    const int depth = ceil(log2(n_shuffle));
+    const size_t n_pow2 = 1u << depth;
+    if (not T::malicious or n_pow2 == size_t(n_shuffle))
+        return;
+
+    // Apply every pass on its own to flags marking the real entries.
+    // The configurations are moved in and out to avoid copies.
+    const size_t n_passes = shuffle.size();
+    vector<shuffle_type> passes(n_passes);
+    vector<ShuffleTuple<shuffle_type>> tuples;
+    vector<vector<T>> flags;
+    auto one = T::constant(1, proc.P.my_num(), proc.MC.get_alphai());
+    for (size_t i = 0; i < n_passes; i++)
+    {
+        passes[i].push_back(std::move(shuffle[i]));
+        tuples.push_back({n_pow2, 0, 0, 1, passes[i], false});
+        flags.push_back(vector<T>(n_pow2));
+        for (int j = 0; j < n_shuffle; j++)
+            flags.back()[j] = one;
+    }
+
+    for (int i = 0; i < depth; i++)
+        parallel_waksman_round(0, i, true, flags, tuples);
+    for (int i = depth - 1; i >= 0; i--)
+        parallel_waksman_round(0, i, false, flags, tuples);
+
+    for (size_t i = 0; i < n_passes; i++)
+        shuffle[i] = std::move(passes[i].at(0));
+
+    // The padding range must only contain padding.
+    auto& MC = proc.MC;
+    MC.init_open(proc.P);
+    for (auto& x : flags)
+        for (size_t j = n_shuffle; j < n_pow2; j++)
+            MC.prepare_open(x[j]);
+    MC.exchange(proc.P);
+    for (size_t i = 0; i < n_passes * (n_pow2 - n_shuffle); i++)
+        if (MC.finalize_open() != 0)
+            throw runtime_error("shuffle moves entries into the padding");
+
+    // The opened values are only meaningful after a MAC check, which has to
+    // happen before the shuffle is used.
+    MC.Check(proc.P);
 }
 
 template<class T>

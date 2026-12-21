@@ -107,12 +107,17 @@ private:
      */
     vector<vector<T>> configure(int config_player, vector<int>* perm, int n);
 
+    /**
+     * Check that every pass of a shuffle maps the padding range to itself.
+     */
+    void check_padding(int n_shuffle, shuffle_type& shuffle);
+
     int prep_multiple(StackedVector<T> &a,
             vector<ShuffleTuple<shuffle_type>> &shuffles,
-            vector<vector<T>> &to_shuffle, vector<bool>& is_exact);
+            vector<vector<T>> &to_shuffle);
     void finalize_multiple(StackedVector<T> &a,
             vector<ShuffleTuple<shuffle_type>> &shuffles,
-            vector<vector<T>> &to_shuffle, vector<bool>& isExact);
+            vector<vector<T>> &to_shuffle);
 
     void parallel_waksman_round(size_t pass, int depth, bool inwards,
             vector<vector<T>>& toShuffle,
