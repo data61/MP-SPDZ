@@ -405,7 +405,7 @@ vector<vector<T>> SecureShuffle<T>::configure(int config_player, vector<int> *pe
     vector<vector<T>> config;
     typename T::Protocol checker(P);
     checker.init(proc.DataF, proc.MC);
-    checker.init_dotprod();
+    checker.init_mul();
     auto one = T::constant(1, P.my_num(), proc.MC.get_alphai());
     for (size_t i = 0; i < waksman.n_rounds(); i++)
     {
@@ -416,7 +416,7 @@ vector<vector<T>> SecureShuffle<T>::configure(int config_player, vector<int> *pe
             {
                 config.back().push_back(input.finalize(config_player));
                 if (T::malicious)
-                    checker.prepare_dotprod(config.back().back(),
+                    checker.prepare_mul(config.back().back(),
                             one - config.back().back());
             }
             else if (waksman.is_double(i, j))
@@ -428,13 +428,13 @@ vector<vector<T>> SecureShuffle<T>::configure(int config_player, vector<int> *pe
 
     if (T::malicious)
     {
-        checker.next_dotprod();
+        // Check if inputs actually are bits.
         checker.exchange();
-        assert(
-                typename T::clear(
-                        proc.MC.open(checker.finalize_dotprod(waksman.n_bits()),
-                                P)) == 0);
+        vector<T> products;
+        for (size_t i = 0; i < waksman.n_bits(); i++)
+            products.push_back(checker.finalize_mul());
         checker.check();
+        proc.MC.CheckFor(0, products, P);
     }
 
     return config;
