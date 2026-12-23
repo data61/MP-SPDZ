@@ -1426,20 +1426,16 @@ class TreeORAM(AbstractORAM):
         bucket_sz = 0
         # B[i] = (pos, leaf, "last in bucket" flag) for i-th entry
         B = sint.Matrix(len(leaves), 3)
-        B[0] = [0, leaves[0], 0]
-        B[-1] = [0, 0, sint(1)]
-        s = MemValue(sint(0))
-
-        @for_range_opt(len(B) - 1)
-        def _(j):
-            i = j + 1
-            eq = leaves[i].equal(leaves[i-1])
-            s.write((s + eq) * eq)
-            B[i][0] = s
-            B[i][1] = leaves[i]
-            B[i-1][2] = 1 - eq
-            #pos[i] = [s, leaves[i]]
-            #last_in_bucket[i-1] = 1 - eq
+        sorted_leaves = leaves.get_vector()
+        n = len(leaves)
+        eq = sorted_leaves.get_vector(1, n - 1).equal(
+            sorted_leaves.get_vector(0, n - 1))
+        # positions in O(log n) rounds as prefix of maps x -> eq * (x + 1)
+        _, pos = floatingpoint.PreOpL2_vec(
+            lambda x, y: [x[0] * y[0], y[0] * x[1] + y[1]], eq, eq)
+        B.set_column(0, sint.concat([sint(0), pos]))
+        B.set_column(1, sorted_leaves)
+        B.set_column(2, sint.concat([1 - eq, sint(1)]))
 
         # delete to avoid further usage
         del leaves
@@ -1451,10 +1447,13 @@ class TreeORAM(AbstractORAM):
         nleaves = 2**self.D
         empty_positions = Array(nleaves, self.value_type)
         empty_leaves = Array(nleaves, self.value_type)
-        
+
+        # open all flags in one round
+        last = Array.create_from(B.get_column(2).reveal())
+
         @for_range(len(B))
         def _(i):
-            if_then(reveal(B[i][2]))
+            if_then(last[i])
             #if B[i][2] == 1:
             #cint(i).print_reg('last')
             if isinstance(sz, int):
@@ -1475,20 +1474,24 @@ class TreeORAM(AbstractORAM):
         def _(i):
             leaf = empty_leaves[i]
             # split into 2 if bucket size can't fit into one field elem
-            if self.bucket_size + Program.prog.security > 128:
+            ring = Program.prog.options.ring
+            if self.bucket_size + Program.prog.security > 128 or \
+               (ring and self.bucket_size >= int(ring)):
                 parity = (empty_positions[i]+1) % 2
-                half = (empty_positions[i]+1 - parity) // 2
+                half = (empty_positions[i]+1 - parity) >> 1
                 half_max = self.bucket_size // 2
                 
                 bits = floatingpoint.B2U(half, half_max)[0]
-                bits2 = floatingpoint.B2U(half+parity, half_max)[0]
+                bits2 = floatingpoint.B2U(half+parity,
+                                          self.bucket_size - half_max)[0]
                 # (doesn't work)
                 #bits2 = [0] * half_max
                 ## second half with parity bit 
                 #for j in range(half_max-1, 0, -1):
                 #    bits2[j] = bits[j] + (bits[j-1] - bits[j]) * parity
                 #bits2[0] = (1 - bits[0]) * parity
-                bucket_bits = [b for sl in zip(bits2,bits) for b in sl]
+                bucket_bits = [b for sl in zip(bits2,bits) for b in sl] + \
+                    bits2[half_max:]
             else:
                 bucket_bits = floatingpoint.B2U(empty_positions[i]+1,
                                                 self.bucket_size)[0]
