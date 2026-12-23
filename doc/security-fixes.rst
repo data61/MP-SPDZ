@@ -5,6 +5,18 @@ Security Fixes
 This section explains select security fixes and credits people who
 have reported them.
 
+
+Insufficient check of oblivious shuffles
+----------------------------------------
+
+Oblivious shuffling using Waksman networks is only implemented for
+lengths that are powers of two. They can be used for any lengths,
+assuming correct behaviour of the parties. In the malicious security
+model, there needs to be a check enforcing this. `Vincent Ehrmanntraut
+<https://github.com/data61/MP-SPDZ/pull/1825>`_ discovered that the
+check in MP-SPDZ was insufficient in two ways.
+
+
 Insufficient check of malicious CCD inputs
 ------------------------------------------
 
