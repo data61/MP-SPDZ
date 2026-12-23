@@ -2838,8 +2838,9 @@ class shuffle_base(base.DataInstruction):
             req_node.increment((self.field_type, 'input', i), n_switches)
         if malicious:
             # multiplications for bit check
-            req_node.increment((self.field_type, 'triple'),
-                               n_switches * n_relevant_parties)
+            n_checks = n_switches * n_relevant_parties
+            req_node.increment((self.field_type, 'triple'), 2 * n_checks)
+            req_node.increment((self.field_type, 'open'), n_checks)
         if add_shuffles:
             req_node.increment((self.field_type, 'shuffle generation', n))
 
@@ -2847,14 +2848,10 @@ class shuffle_base(base.DataInstruction):
     def add_apply_usage(self, req_node, n, record_size, add_shuffles=True,
                         malicious=None, n_relevant_parties=None):
         req_node.increment(('bit', 'inverse'), float('inf'))
-        malicious = self.is_malicious(malicious)
-        logn = self.logn(n)
         assert n % record_size == 0
         n_switches = self.n_swaps(n // record_size) * \
             (n_relevant_parties or self.n_relevant_parties)
         real_record_size = record_size
-        if n != 2 ** logn and malicious:
-            record_size += 1
         req_node.increment((self.field_type, 'triple'),
                            n_switches * record_size)
         if add_shuffles:

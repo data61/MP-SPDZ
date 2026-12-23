@@ -288,6 +288,10 @@ cheap_dot_product = {
     'atlas',
 }
 
+cheap_zero_check = {
+    '(^ring|rep-)',
+}
+
 shuffle_application = {
     '^(ring|rep-field)': 6,
     'sy-rep-field': 12,
@@ -375,7 +379,7 @@ def expected_communication(protocol, req_num, length, n_parties=None,
         get_match_variable(matrix_triples, protocol, n_parties), length)
     use_diag_matrix = get_match(diag_matrix, protocol)
     use_triple_number = False
-    if find_match(cheap_dot_product, protocol):
+    if find_match(cheap_dot_product, protocol) and not force_triple_use:
         n_mults += get_int('dot product')
     elif (not matrix_cost and not use_diag_matrix) or force_triple_use:
         use_triple_number = True
@@ -459,8 +463,7 @@ def expected_communication(protocol, req_num, length, n_parties=None,
                     get_match(shuffle_application, protocol), length)
                 if shuffle_cost:
                     res += Comm(shuffle_cost) * req_num[x] * x[2]
-                elif find_match(cheap_dot_product, protocol) or \
-                     'dealer' in protocol:
+                elif 'dealer' in protocol:
                     res += shuffle_base.n_swaps(x[2] // x[3]) * \
                         (threshold + 1) * req_num[x] * unit * (x[3] + malicious)
                 elif shuffle_correction:
@@ -485,13 +488,22 @@ def expected_communication(protocol, req_num, length, n_parties=None,
                     shuffle_base.add_gen_usage(
                         req_node, x[2], add_shuffles=False)
                     req_node.num = -req_node.num
+                    if not use_triple_number:
+                        req_node.num['modp', 'triple'] = 0
                     if shuffle_correction:
+                        req_node2 = get_node()
                         shuffle_base.add_gen_usage(
-                            req_node, x[2], add_shuffles=False,
+                            req_node2, x[2], add_shuffles=False,
                             malicious=malicious,
                             n_relevant_parties=threshold + 1)
+                        if get_match(cheap_zero_check, protocol):
+                            req_node2.num['modp', 'open'] = 0
+                        req_node.num += req_node2.num
                     res += req_num[x] * \
                         expected_communication(protocol, req_node.num, length)
+                    if not use_triple_number:
+                        res += req_num[x] * req_node.num['modp', 'triple'] * \
+                            unit
         elif x[0] == 'matmul':
             mm_unit = Comm()
             if use_diag_matrix:
